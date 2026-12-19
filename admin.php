@@ -1,0 +1,291 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/config.php';
+start_app_session();
+
+$errors = [];
+$message = '';
+$configured = ADMIN_PASSWORD_HASH !== '';
+
+if (!empty($_SESSION['admin_authenticated'])) {
+    if (isset($_SESSION['admin_last_activity']) && time() - (int) $_SESSION['admin_last_activity'] > 1800) {
+        unset($_SESSION['admin_authenticated'], $_SESSION['admin_last_activity']);
+        session_regenerate_id(true);
+        $message = 'Your session expired. Please sign in again.';
+    } else {
+        $_SESSION['admin_last_activity'] = time();
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
+
+    if (!csrf_is_valid()) {
+        $errors[] = 'Your form session expired. Please refresh the page and try again.';
+    } elseif ($action === 'login' && empty($_SESSION['admin_authenticated'])) {
+        $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+        if (!$configured) {
+            $errors[] = 'Admin access is not configured yet. Follow the setup instructions in README.md.';
+        } elseif (password_verify($password, ADMIN_PASSWORD_HASH)) {
+            session_regenerate_id(true);
+            $_SESSION['admin_authenticated'] = true;
+            $_SESSION['admin_last_activity'] = time();
+            header('Location: admin.php');
+            exit;
+        } else {
+            $errors[] = 'The password was not correct.';
+        }
+    } elseif ($action === 'logout' && !empty($_SESSION['admin_authenticated'])) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        header('Location: admin.php');
+        exit;
+    } elseif ($action === 'update_status' && !empty($_SESSION['admin_authenticated'])) {
+        $submissionId = filter_var($_POST['submission_id'] ?? null, FILTER_VALIDATE_INT);
+        $status = isset($_POST['status']) && is_string($_POST['status']) ? $_POST['status'] : '';
+        $returnPage = filter_var($_POST['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $returnPage = $returnPage === false ? 1 : $returnPage;
+
+        if (!$submissionId || !in_array($status, submission_statuses(), true)) {
+            $errors[] = 'Choose a valid application status.';
+        } else {
+            try {
+                $statement = get_database()->prepare('UPDATE submissions SET status = :status WHERE id = :id');
+                $statement->execute([':status' => $status, ':id' => $submissionId]);
+                $_SESSION['admin_message'] = $statement->rowCount() > 0
+                    ? 'Application status updated.'
+                    : 'No status change was needed.';
+                header('Location: admin.php' . ($returnPage > 1 ? '?page=' . $returnPage : ''));
+                exit;
+            } catch (PDOException $exception) {
+                error_log('Applicant status update failed: ' . $exception->getMessage());
+                $errors[] = 'The application status could not be updated. Please try again.';
+            }
+        }
+    }
+}
+
+if (!empty($_SESSION['admin_message'])) {
+    $message = (string) $_SESSION['admin_message'];
+    unset($_SESSION['admin_message']);
+}
+
+$pageSize = 10;
+$requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$page = $requestedPage === false ? 1 : $requestedPage;
+$totalSubmissions = 0;
+$totalPages = 1;
+$submissions = [];
+$loadError = '';
+if (!empty($_SESSION['admin_authenticated'])) {
+    try {
+        $database = get_database();
+        $totalSubmissions = (int) $database->query('SELECT COUNT(*) FROM submissions')->fetchColumn();
+        $totalPages = max(1, (int) ceil($totalSubmissions / $pageSize));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $pageSize;
+        $statement = $database->prepare('SELECT * FROM submissions ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset');
+        $statement->bindValue(':limit', $pageSize, PDO::PARAM_INT);
+        $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $statement->execute();
+        $submissions = $statement->fetchAll();
+    } catch (PDOException $exception) {
+        error_log('Applicant dashboard load failed: ' . $exception->getMessage());
+        $loadError = 'Applications could not be loaded. Check the database setup and try again.';
+    }
+}
+$firstResult = $totalSubmissions > 0 ? ($page - 1) * $pageSize + 1 : 0;
+$lastResult = min($page * $pageSize, $totalSubmissions);
+$firstPageLink = max(1, $page - 2);
+$lastPageLink = min($totalPages, $page + 2);
+
+$token = csrf_token();
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hiring team | Warlen Industrial Sales Corporation</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-page">
+<main class="page-shell">
+    <header class="site-header">
+        <a class="brand" href="index.php"><img class="brand-logo" src="logo.png" alt="Warlen Industrial Sales Corporation logo" width="34" height="34"><span><strong>Warlen Industrial</strong> <strong>Sales Corporation</strong></span></a>
+        <a class="header-note header-link" href="index.php">← Back to application form</a>
+    </header>
+
+    <?php if (empty($_SESSION['admin_authenticated'])): ?>
+        <section class="login-card">
+            <div class="login-symbol" aria-hidden="true">↗</div>
+            <p class="eyebrow">Private workspace</p>
+            <h1>Hiring team sign in</h1>
+            <p class="login-description">Enter your admin password to review applicant submissions.</p>
+
+            <?php if ($message !== ''): ?><div class="notice notice-success" role="status"><?= escape_html($message) ?></div><?php endif; ?>
+            <?php if (!$configured): ?><div class="notice notice-error" role="alert">Admin password is not set. Follow the setup instructions in README.md before signing in.</div><?php endif; ?>
+            <?php if ($errors): ?><div class="notice notice-error" role="alert"><?php foreach ($errors as $error): ?><p><?= escape_html($error) ?></p><?php endforeach; ?></div><?php endif; ?>
+
+            <form method="post" action="admin.php" class="login-form">
+                <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+                <input type="hidden" name="action" value="login">
+                <div class="field"><label for="password">Admin password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+                <button class="button button-primary button-wide" type="submit">Sign in <span aria-hidden="true">→</span></button>
+            </form>
+        </section>
+    <?php else: ?>
+        <section class="dashboard-heading">
+            <div><p class="eyebrow">Hiring team workspace</p><h1>Applications</h1><p>Review and track every applicant submission.</p></div>
+            <form method="post" action="admin.php" class="logout-form">
+                <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+                <input type="hidden" name="action" value="logout">
+                <button class="button button-secondary" type="submit">Sign out</button>
+            </form>
+        </section>
+
+        <?php if ($message !== ''): ?><div class="notice notice-success" role="status"><?= escape_html($message) ?></div><?php endif; ?>
+        <?php if ($errors): ?><div class="notice notice-error" role="alert"><?php foreach ($errors as $error): ?><p><?= escape_html($error) ?></p><?php endforeach; ?></div><?php endif; ?>
+        <?php if ($loadError !== ''): ?><div class="notice notice-error" role="alert"><?= escape_html($loadError) ?></div><?php endif; ?>
+
+        <section class="dashboard-card">
+            <div class="table-heading"><div><h2>Applicant submissions</h2><p>Showing <?= $firstResult ?>–<?= $lastResult ?> of <?= $totalSubmissions ?> <?= $totalSubmissions === 1 ? 'application' : 'applications' ?> · newest first</p></div></div>
+            <?php if (!$submissions && $loadError === ''): ?>
+                <div class="empty-state"><span aria-hidden="true">✦</span><h3>No applications yet</h3><p>New applicant submissions will appear here.</p></div>
+            <?php elseif ($submissions): ?>
+                <div class="table-scroll">
+                    <table>
+                        <thead><tr><th>Date received</th><th>Applicant</th><th>Position</th><th>Application details</th><th>Status</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($submissions as $submission): ?>
+                            <tr>
+                                <td class="date-cell"><?= escape_html(date('M j, Y', strtotime($submission['created_at']))) ?><span><?= escape_html(date('g:i A', strtotime($submission['created_at']))) ?></span></td>
+                                <td class="applicant-cell"><strong><?= escape_html($submission['applicant_name']) ?></strong><a href="mailto:<?= escape_html($submission['email']) ?>"><?= escape_html($submission['email']) ?></a><?php if (!empty($submission['phone'])): ?><span><?= escape_html($submission['phone']) ?></span><?php endif; ?></td>
+                                <td><strong><?= escape_html($submission['position']) ?></strong><span class="table-subtext"><?= escape_html($submission['educational_attainment']) ?> · <?= escape_html($submission['years_of_experience']) ?> yrs exp.</span></td>
+                                <td>
+                                    <details class="details-cell"><summary>Read details</summary><div class="application-details">
+                                        <?php
+                                        $detailRows = [
+                                            'Current address' => $submission['current_address'],
+                                            'Date of birth' => !empty($submission['date_of_birth']) ? date('M j, Y', strtotime($submission['date_of_birth'])) : '',
+                                            'Age' => isset($submission['age']) ? $submission['age'] . ' yrs' : '',
+                                            'Software proficiency' => $submission['software_proficiency'],
+                                            'Educational attainment' => $submission['educational_attainment'],
+                                            'Year graduated / last attended' => $submission['year_graduated'],
+                                            'Total years of experience' => $submission['years_of_experience'],
+                                            'Willing to be deployed outside home province' => $submission['willing_deploy'],
+                                            'Licenses & certificates' => $submission['licenses_certificates'],
+                                            'PRC / TESDA license no.' => $submission['prc_tesda_number'] ?: '—',
+                                        ];
+                                        if (!empty($submission['details'])) {
+                                            $detailRows['Additional details'] = $submission['details'];
+                                        }
+                                        foreach ($detailRows as $label => $value): ?>
+                                            <p class="detail-item"><span class="detail-label"><?= escape_html($label) ?></span><?= nl2br(escape_html((string) $value)) ?></p>
+                                        <?php endforeach; ?>
+                                        <p class="detail-item"><span class="detail-label">Documents</span><?php
+                                            foreach (['photo' => '2×2 photo', 'tor' => 'Transcript of record', 'cv' => 'CV / Resume'] as $kind => $docLabel):
+                                                if (empty($submission[$kind . '_path'])) continue; ?>
+                                                <a class="doc-link" href="download.php?id=<?= (int) $submission['id'] ?>&amp;kind=<?= $kind ?>" data-kind="<?= $kind ?>" data-label="<?= escape_html($docLabel) ?>"><?= escape_html($docLabel) ?></a><?php
+                                            endforeach; ?>
+                                        </p>
+                                    </div></details>
+                                </td>
+                                <td>
+                                    <form method="post" action="admin.php" class="status-form">
+                                        <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="submission_id" value="<?= (int) $submission['id'] ?>">
+                                        <input type="hidden" name="page" value="<?= $page ?>">
+                                        <select name="status" aria-label="Status for <?= escape_html($submission['applicant_name']) ?>">
+                                            <?php foreach (submission_statuses() as $status): ?>
+                                                <option value="<?= escape_html($status) ?>" <?= $submission['status'] === $status ? 'selected' : '' ?>><?= escape_html($status) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button class="button button-small" type="submit">Update</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php if ($totalPages > 1): ?>
+                    <nav class="pagination" aria-label="Application pages">
+                        <?php if ($page > 1): ?><a class="pagination-link" href="admin.php?page=<?= $page - 1 ?>" aria-label="Previous page">← Previous</a><?php endif; ?>
+                        <div class="pagination-pages">
+                            <?php if ($firstPageLink > 1): ?><a class="pagination-link" href="admin.php?page=1">1</a><?php if ($firstPageLink > 2): ?><span class="pagination-ellipsis" aria-hidden="true">…</span><?php endif; ?><?php endif; ?>
+                            <?php for ($pageLink = $firstPageLink; $pageLink <= $lastPageLink; $pageLink++): ?>
+                                <?php if ($pageLink === $page): ?><span class="pagination-link is-current" aria-current="page"><?= $pageLink ?></span><?php else: ?><a class="pagination-link" href="admin.php?page=<?= $pageLink ?>"><?= $pageLink ?></a><?php endif; ?>
+                            <?php endfor; ?>
+                            <?php if ($lastPageLink < $totalPages): ?><?php if ($lastPageLink < $totalPages - 1): ?><span class="pagination-ellipsis" aria-hidden="true">…</span><?php endif; ?><a class="pagination-link" href="admin.php?page=<?= $totalPages ?>"><?= $totalPages ?></a><?php endif; ?>
+                        </div>
+                        <?php if ($page < $totalPages): ?><a class="pagination-link" href="admin.php?page=<?= $page + 1 ?>" aria-label="Next page">Next →</a><?php endif; ?>
+                    </nav>
+                <?php endif; ?>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
+
+    <footer class="site-footer"><span>Warlen Industrial Sales Corporation</span><span>Private hiring team area</span></footer>
+</main>
+
+<div class="doc-modal" id="docModal" hidden>
+    <div class="doc-modal-backdrop" data-close></div>
+    <div class="doc-modal-box" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
+        <div class="doc-modal-header">
+            <h2 id="docModalTitle">Document</h2>
+            <div class="doc-modal-actions">
+                <a class="button button-small" id="docModalDownload" href="#" download>Download</a>
+                <button class="button button-small" type="button" data-close aria-label="Close">✕</button>
+            </div>
+        </div>
+        <iframe class="doc-modal-frame" id="docModalFrame" title="Document preview"></iframe>
+    </div>
+</div>
+
+<script>
+(function () {
+    var modal = document.getElementById('docModal');
+    var frame = document.getElementById('docModalFrame');
+    var title = document.getElementById('docModalTitle');
+    var download = document.getElementById('docModalDownload');
+    if (!modal || !frame) return;
+
+    function openModal(link) {
+        var url = new URL(link.href, window.location.origin);
+        url.searchParams.set('inline', '1');
+        frame.src = url.toString();
+        title.textContent = link.dataset.label || 'Document';
+        download.href = link.href;
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+        modal.hidden = true;
+        frame.src = 'about:blank';
+        document.body.style.overflow = '';
+    }
+
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest('.doc-link');
+        if (link) {
+            event.preventDefault();
+            openModal(link);
+            return;
+        }
+        if (event.target.closest('[data-close]')) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.hidden) closeModal();
+    });
+})();
+</script>
+</body>
+</html>

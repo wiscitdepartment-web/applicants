@@ -1,0 +1,6 @@
+# Keep local credentials and applicant documents out of the repository.
+/config.php
+/uploads/*
+!/uploads/.htaccess
+/.idea/
+/nul
