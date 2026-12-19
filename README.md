@@ -23,6 +23,19 @@ A no-login application form for prospective employees, plus a password-protected
    Copy the resulting hash into `ADMIN_PASSWORD_HASH` in your local `config.php`, or provide it through the `INTAKE_ADMIN_PASSWORD_HASH` environment variable. Do not use the example password as your real password.
 6. Visit `http://localhost/warlenEmp/` to open the applicant form. Hiring staff can sign in at `http://localhost/warlenEmp/admin.php`.
 
+## Deploying on Vercel
+
+Vercel needs a PHP web runtime; uploading this repository as a static site makes the browser download `.php` files instead of executing them. The root `Dockerfile` and `Caddyfile` configure Vercel's Container preset to run the app with FrankenPHP. Import the GitHub repository in Vercel and deploy from the repository root; Vercel's current Docker deployment flow detects the `Dockerfile` without a `vercel.json` file.
+
+Before using the deployed site:
+
+1. Create a remotely accessible MySQL/MariaDB database and import `database.sql`.
+2. In Vercel project settings, add `INTAKE_DB_HOST`, `INTAKE_DB_NAME`, `INTAKE_DB_USER`, `INTAKE_DB_PASS`, and a strong `INTAKE_ADMIN_PASSWORD_HASH`. Generate the hash with the PHP command above, then redeploy. The app uses `config.example.php` as its environment-based configuration when the ignored local `config.php` is absent.
+3. Do not collect real applications until uploads and PHP sessions use durable shared services. Vercel container files are temporary and not shared between instances; this app currently writes applicant documents to `uploads/` and uses file-backed PHP sessions. Use private object storage for documents and a shared session store (such as Redis) before production use.
+4. Vercel function requests have a 4.5 MB body limit. This form sends all three required documents in one request (up to 5 MB each), so submissions can exceed that limit. Use client-to-private-storage uploads or host the PHP app on a service without this request-size restriction before accepting applications.
+
+The Caddy configuration blocks direct web access to the upload directory; documents should only be served through the authenticated `download.php` handler.
+
 ## Admin dashboard
 
 Applications appear newest first with contact details, department, position, application type, and full application details. Admins can update an application to `Pending`, `Reviewed`, `Shortlisted`, or `Rejected`. The admin session expires after 30 minutes of inactivity.

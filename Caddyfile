@@ -1,0 +1,8 @@
+{$PORT:80} {
+    root * /app
+
+    @private path /uploads /uploads/* /config.php /config.example.php /database.sql /.git /.git/*
+    respond @private 404
+
+    php_server
+}

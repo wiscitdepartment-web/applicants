@@ -1,0 +1,7 @@
+.git
+.idea
+config.php
+.env
+.env.*
+uploads/*
+nul
