@@ -25,7 +25,7 @@ A no-login application form for prospective employees, plus a password-protected
 
 ## Deploying on Vercel
 
-Vercel needs a PHP web runtime; uploading this repository as a static site makes the browser download `.php` files instead of executing them. The root `Dockerfile` and `Caddyfile` configure Vercel's Container preset to run the app with FrankenPHP. Import the GitHub repository in Vercel and deploy from the repository root; Vercel's current Docker deployment flow detects the `Dockerfile` without a `vercel.json` file.
+Vercel needs a PHP web runtime; deploying this repository as a static site makes the browser download `.php` files instead of executing them. `Dockerfile.vercel` and `Caddyfile` configure Vercel's Container preset to run the app with FrankenPHP and take priority over another detected framework. Keep the Vercel project root set to this repository's root, then push the deployment files and redeploy. If the project still uses a different framework preset, change it to **Container** in Vercel's project settings.
 
 Before using the deployed site:
 
