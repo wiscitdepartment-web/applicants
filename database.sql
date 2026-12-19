@@ -32,3 +32,40 @@ CREATE TABLE IF NOT EXISTS submissions (
     KEY idx_submissions_created_at (created_at),
     KEY idx_submissions_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS intake_sessions (
+    id VARCHAR(128) NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    expires_at INT UNSIGNED NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_intake_sessions_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS intake_files (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    session_id VARCHAR(128) NOT NULL,
+    field_name VARCHAR(20) NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    extension VARCHAR(10) NOT NULL,
+    contents LONGBLOB NOT NULL,
+    size INT UNSIGNED NOT NULL,
+    submission_id BIGINT UNSIGNED DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_intake_files_session (session_id),
+    KEY idx_intake_files_submission (submission_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS intake_upload_chunks (
+    upload_id CHAR(64) NOT NULL,
+    session_id VARCHAR(128) NOT NULL,
+    field_name VARCHAR(20) NOT NULL,
+    chunk_index INT UNSIGNED NOT NULL,
+    total_chunks INT UNSIGNED NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (upload_id, chunk_index),
+    KEY idx_intake_chunks_session (session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

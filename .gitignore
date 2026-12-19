@@ -4,3 +4,7 @@
 !/uploads/.htaccess
 /.idea/
 /nul
+/.env
+/.env.*
+!.env.example
+/.vercel

@@ -1,49 +1,66 @@
 # Applicant Intake Portal
 
-A no-login application form for prospective employees, plus a password-protected hiring dashboard. Applicants can submit their contact details, department, position, application type, and experience; submissions are timestamped and start with `Pending` status.
+A no-login application form for prospective employees, plus a password-protected hiring dashboard. Applicants submit contact details, qualifications, and documents. Submissions are timestamped and start with `Pending` status.
 
 ## Requirements
 
-- PHP 7.4+ with PDO MySQL enabled
-- MySQL or MariaDB
-- Apache/PHP (for example, XAMPP)
+- PHP 8.0+ with PDO MySQL and fileinfo enabled
+- MySQL or MariaDB (remote for hosted deployments; local is fine for XAMPP)
+- Apache/PHP (XAMPP) or Docker/FrankenPHP (Render or Vercel)
 
 ## XAMPP setup
 
 1. Copy the project folder into `C:\xampp\htdocs\warlenEmp` (or your web server's document root).
 2. Start Apache and MySQL from the XAMPP Control Panel.
-3. Open phpMyAdmin at `http://localhost/phpmyadmin`, choose **Import**, and import `database.sql`.
-4. If you cloned the repository, copy `config.example.php` to `config.php` (PowerShell: `Copy-Item config.example.php config.php`). Configure database access in `config.php`, or set `INTAKE_DB_HOST`, `INTAKE_DB_NAME`, `INTAKE_DB_USER`, and `INTAKE_DB_PASS`. Defaults are for a local XAMPP database (`127.0.0.1`, `applicant_intake`, `root`, empty password).
+3. Open phpMyAdmin at `http://localhost/phpmyadmin`, choose **Import**, and import `database.sql`. Existing databases also gain the extra tables automatically on the next page load.
+4. If you cloned the repository, copy `config.example.php` to `config.php` (PowerShell: `Copy-Item config.example.php config.php`). Configure database access in `config.php`, or set `INTAKE_DB_HOST`, `INTAKE_DB_PORT`, `INTAKE_DB_NAME`, `INTAKE_DB_USER`, and `INTAKE_DB_PASS`. Defaults are for a local XAMPP database (`127.0.0.1`, `applicant_intake`, `root`, empty password).
 5. Create a strong admin password hash from a terminal:
 
    ```powershell
    C:\xampp\php\php.exe -r "echo password_hash('replace-with-a-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
    ```
 
-   Copy the resulting hash into `ADMIN_PASSWORD_HASH` in your local `config.php`, or provide it through the `INTAKE_ADMIN_PASSWORD_HASH` environment variable. Do not use the example password as your real password.
+   Copy the resulting hash into `ADMIN_PASSWORD_HASH` in your local `config.php`, or provide it through the `INTAKE_ADMIN_PASSWORD_HASH` environment variable.
 6. Visit `http://localhost/warlenEmp/` to open the applicant form. Hiring staff can sign in at `http://localhost/warlenEmp/admin.php`.
+
+## Deploying on Render
+
+1. Push the repository to GitHub and create a **Web Service** in Render using that repository.
+2. Set the runtime to **Docker** and the Dockerfile path to `./Dockerfile`. The Render Dockerfile removes FrankenPHP's privileged-port capability and runs it as the unprivileged `www-data` user; it listens on Render's `PORT` (default `10000`) to avoid startup permission errors.
+3. Add the `INTAKE_*` database and admin environment variables listed in the Vercel section below to the Render service settings. Use a remotely reachable MySQL/MariaDB database; Render cannot connect to your computer's XAMPP database.
+4. After deployment, check `/health.php` and open `/` for the application form. Applicant documents and sessions are stored in MySQL rather than the container filesystem.
 
 ## Deploying on Vercel
 
-Vercel needs a PHP web runtime; deploying this repository as a static site makes the browser download `.php` files instead of executing them. `Dockerfile.vercel` and `Caddyfile` configure Vercel's Container preset to run the app with FrankenPHP and take priority over another detected framework. Keep the Vercel project root set to this repository's root, then push the deployment files and redeploy. If the project still uses a different framework preset, change it to **Container** in Vercel's project settings.
+This app runs on Vercel as a **Container** (FrankenPHP + Caddy). `Dockerfile`, `Dockerfile.vercel`, and `Caddyfile` are at the repository root so Vercel builds PHP instead of serving source files.
 
-Before using the deployed site:
+1. Create a remotely reachable MySQL/MariaDB database. Import `database.sql`, or let the app create tables on first request after the empty database exists.
+2. Import the Git repository in Vercel. If the framework preset is not **Container**, set it under Project Settings → General, or run `vercel project update --framework container --yes`.
+3. Add these environment variables in your Render or Vercel service settings, then redeploy:
 
-1. Create a remotely accessible MySQL/MariaDB database and import `database.sql`.
-2. In Vercel project settings, add `INTAKE_DB_HOST`, `INTAKE_DB_NAME`, `INTAKE_DB_USER`, `INTAKE_DB_PASS`, and a strong `INTAKE_ADMIN_PASSWORD_HASH`. Generate the hash with the PHP command above, then redeploy. The app uses `config.example.php` as its environment-based configuration when the ignored local `config.php` is absent.
-3. Do not collect real applications until uploads and PHP sessions use durable shared services. Vercel container files are temporary and not shared between instances; this app currently writes applicant documents to `uploads/` and uses file-backed PHP sessions. Use private object storage for documents and a shared session store (such as Redis) before production use.
-4. Vercel function requests have a 4.5 MB body limit. This form sends all three required documents in one request (up to 5 MB each), so submissions can exceed that limit. Use client-to-private-storage uploads or host the PHP app on a service without this request-size restriction before accepting applications.
+   | Variable | Notes |
+   | --- | --- |
+   | `INTAKE_DB_HOST` | Remote MySQL host |
+   | `INTAKE_DB_PORT` | Usually `3306` |
+   | `INTAKE_DB_NAME` | Database name |
+   | `INTAKE_DB_USER` | Dedicated app user |
+   | `INTAKE_DB_PASS` | User password |
+   | `INTAKE_DB_SSL` | `1` for most hosted MySQL providers |
+   | `INTAKE_ADMIN_PASSWORD_HASH` | Output of `password_hash()` |
 
-The Caddy configuration blocks direct web access to the upload directory; documents should only be served through the authenticated `download.php` handler.
+4. Confirm `https://your-deployment.vercel.app/health.php` returns `{"status":"ok","database":"ok"}`.
+5. Open `/` to apply and `/admin.php` to review applications.
+
+Sessions and applicant documents are stored in MySQL, so they survive container scale-in. Documents are uploaded in 1 MB chunks so submissions stay under Vercel’s 4.5 MB request body limit.
 
 ## Admin dashboard
 
-Applications appear newest first with contact details, department, position, application type, and full application details. Admins can update an application to `Pending`, `Reviewed`, `Shortlisted`, or `Rejected`. The admin session expires after 30 minutes of inactivity.
+Applications appear newest first. Admins can update an application to `Pending`, `Reviewed`, `Shortlisted`, or `Rejected`. The admin session expires after 30 minutes of inactivity.
 
 ## Before production use
 
-- The repository intentionally excludes `config.php` and uploaded applicant documents; keep these local files out of commits.
+- The repository excludes `config.php` and uploaded applicant documents; keep secrets in Render or Vercel environment variables.
 - Serve the site over HTTPS and use a strong, unique admin password.
-- Use a dedicated MySQL account with access only to this database; avoid the XAMPP `root` account.
-- Protect `config.php` and database backups, and configure appropriate retention and access policies for applicant personal data.
-- The public application page deliberately has no applicant login. Keep the admin page and server patched, and consider adding rate limiting or a CAPTCHA if spam becomes an issue.
+- Use a dedicated MySQL account with access only to this database.
+- Protect database backups and configure retention for applicant personal data.
+- The public application page has no applicant login. Keep the admin page patched, and consider rate limiting or a CAPTCHA if spam becomes an issue.

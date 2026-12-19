@@ -1,7 +1,8 @@
-{$PORT:80} {
+:{$PORT:80} {
     root * /app
+    encode zstd gzip
 
-    @private path /uploads /uploads/* /config.php /config.example.php /database.sql /.git /.git/*
+    @private path /uploads /uploads/* /config.php /config.example.php /app.php /bootstrap.php /database.sql /Caddyfile /Dockerfile /Dockerfile.vercel /README.md /.env /.env.* /.git /.git/* /.gitignore
     respond @private 404
 
     php_server

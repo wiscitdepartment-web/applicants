@@ -113,6 +113,7 @@ h1, h2, h3 { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
 }
 .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; transition: background .15s, transform .15s; }
 .button:hover { transform: translateY(-1px); }
+.button:disabled { cursor: wait; opacity: .7; transform: none; }
 .button-primary { padding: 0 28px; color: white; background: var(--teal); }
 .button-primary:hover { background: var(--teal-dark); }
 .button-secondary { padding: 0 18px; border-color: var(--line); color: var(--metal); background: white; }

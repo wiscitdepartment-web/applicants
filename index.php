@@ -29,12 +29,17 @@ $uploads = [
     'cv' => ['CV / Resume / Biodata', ['pdf'], ['application/pdf']],
 ];
 $uploadPaths = ['photo' => null, 'tor' => null, 'cv' => null];
+$fileIds = ['photo' => '', 'tor' => '', 'cv' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($values as $field => $default) {
         $values[$field] = isset($_POST[$field]) && is_string($_POST[$field])
             ? trim($_POST[$field])
             : $default;
+    }
+    foreach ($fileIds as $field => $default) {
+        $postedFileId = filter_var($_POST[$field . '_file_id'] ?? null, FILTER_VALIDATE_INT);
+        $fileIds[$field] = $postedFileId ? (string) $postedFileId : $default;
     }
 
     if (!csrf_is_valid()) {
@@ -96,13 +101,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors && !$isBot) {
         foreach ($uploads as $field => $config) {
-            $result = store_application_upload($field, $config[1], $config[2]);
+            $postedFileId = filter_var($_POST[$field . '_file_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($postedFileId) {
+                $result = resolve_application_file($postedFileId, $field, $config[1], $config[2]);
+            } else {
+                $result = store_application_upload($field, $config[1], $config[2]);
+            }
+
             if (!$result['ok']) {
                 $errors[] = $result['error'] === 'missing'
                     ? 'Upload your ' . $config[0] . '.'
                     : 'Your ' . $config[0] . ' ' . ($result['error'] === 'size' ? 'must be 5 MB or smaller.' : 'must be a valid ' . $config[0] . ' file.');
             } else {
                 $uploadPaths[$field] = $result['path'];
+                $fileId = application_file_id_from_path((string) $result['path']);
+                $fileIds[$field] = $fileId ? (string) $fileId : '';
             }
         }
     }
@@ -119,6 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      :software_proficiency, :educational_attainment, :year_graduated, :years_of_experience,
                      :willing_deploy, :licenses_certificates, :prc_tesda_number, :photo_path, :tor_path, :cv_path, :status)'
             );
+            $database = get_database();
             $statement->execute([
                 ':applicant_name' => $values['applicant_name'],
                 ':email' => $values['email'],
@@ -140,6 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':status' => 'Pending',
             ]);
 
+            attach_application_files($uploadPaths, (int) $database->lastInsertId());
             $_SESSION['submission_received'] = true;
             header('Location: index.php');
             exit;
@@ -204,8 +219,12 @@ $token = csrf_token();
             </div>
         <?php endif; ?>
 
-        <form method="post" action="index.php" enctype="multipart/form-data" class="application-form">
+        <noscript><div class="notice notice-error" role="alert">JavaScript is required to upload documents on this form.</div></noscript>
+        <form method="post" action="index.php" enctype="multipart/form-data" class="application-form" id="application-form">
             <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+            <input type="hidden" name="photo_file_id" id="photo_file_id" value="<?= escape_html($fileIds['photo']) ?>">
+            <input type="hidden" name="tor_file_id" id="tor_file_id" value="<?= escape_html($fileIds['tor']) ?>">
+            <input type="hidden" name="cv_file_id" id="cv_file_id" value="<?= escape_html($fileIds['cv']) ?>">
             <div class="honeypot" aria-hidden="true"><label for="website">Leave this field empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
 
             <div class="form-grid">
@@ -324,7 +343,7 @@ $token = csrf_token();
 
             <div class="form-footer">
                 <p>Your information will only be used to review your application.</p>
-                <button class="button button-primary" type="submit">Submit application <span aria-hidden="true">→</span></button>
+                <button class="button button-primary" type="submit" id="submit-application">Submit application <span aria-hidden="true">→</span></button>
             </div>
         </form>
     </section>
@@ -351,17 +370,19 @@ $token = csrf_token();
         dob.addEventListener('change', calculateAge);
     }
 
-    // File upload UI
     document.querySelectorAll('.file-input').forEach(function(input) {
         var wrapper = input.closest('.file-upload-wrapper');
         var label = wrapper.querySelector('.file-upload-label');
         var nameDisplay = wrapper.querySelector('.file-upload-name');
-        var fieldName = input.id + '-name';
+        var hidden = document.getElementById(input.id + '_file_id');
 
         function updateUI() {
             if (input.files && input.files.length > 0) {
-                var file = input.files[0];
-                nameDisplay.textContent = '✓ ' + file.name;
+                nameDisplay.textContent = '✓ ' + input.files[0].name;
+                label.classList.add('has-file');
+                if (hidden) hidden.value = '';
+            } else if (hidden && hidden.value) {
+                nameDisplay.textContent = '✓ Document already uploaded';
                 label.classList.add('has-file');
             } else {
                 nameDisplay.textContent = '';
@@ -370,28 +391,117 @@ $token = csrf_token();
         }
 
         input.addEventListener('change', updateUI);
+        updateUI();
 
-        // Drag and drop
         label.addEventListener('dragover', function(e) {
             e.preventDefault();
             label.classList.add('dragover');
         });
-
         label.addEventListener('dragleave', function(e) {
             e.preventDefault();
             label.classList.remove('dragover');
         });
-
         label.addEventListener('drop', function(e) {
             e.preventDefault();
             label.classList.remove('dragover');
-            var files = e.dataTransfer.files;
-            if (files.length > 0) {
-                input.files = files;
+            if (e.dataTransfer.files.length > 0) {
+                input.files = e.dataTransfer.files;
                 updateUI();
             }
         });
     });
+
+    var form = document.getElementById('application-form');
+    var submitButton = document.getElementById('submit-application');
+    var chunkSize = 1024 * 1024;
+    var fields = ['photo', 'tor', 'cv'];
+    var submitting = false;
+
+    function randomId() {
+        var bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    async function uploadField(field) {
+        var input = document.getElementById(field);
+        var hidden = document.getElementById(field + '_file_id');
+        if (hidden && hidden.value && (!input.files || input.files.length === 0)) {
+            return hidden.value;
+        }
+        if (!input.files || input.files.length === 0) {
+            throw new Error('Please attach every required document.');
+        }
+
+        var file = input.files[0];
+        var totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+        var uploadId = randomId();
+        var token = form.querySelector('[name="csrf_token"]').value;
+        var fileId = null;
+
+        for (var index = 0; index < totalChunks; index++) {
+            var chunk = file.slice(index * chunkSize, (index + 1) * chunkSize);
+            var body = new FormData();
+            body.append('csrf_token', token);
+            body.append('field', field);
+            body.append('upload_id', uploadId);
+            body.append('chunk_index', String(index));
+            body.append('total_chunks', String(totalChunks));
+            body.append('original_name', file.name);
+            body.append('chunk', chunk, file.name);
+
+            var response = await fetch('upload.php', { method: 'POST', body: body, credentials: 'same-origin' });
+            var payload = {};
+            try {
+                payload = await response.json();
+            } catch (parseError) {
+                throw new Error('Your documents could not be uploaded. Please try again.');
+            }
+            if (!response.ok || !payload.ok) {
+                throw new Error('Your ' + (input.getAttribute('data-label') || field) + ' could not be uploaded. Use a valid file up to 5 MB.');
+            }
+            if (payload.complete) fileId = payload.file_id;
+        }
+
+        if (!fileId) {
+            throw new Error('Your documents could not be uploaded. Please try again.');
+        }
+        hidden.value = String(fileId);
+        input.value = '';
+        return hidden.value;
+    }
+
+    if (form) {
+        form.addEventListener('submit', function (event) {
+            if (submitting) return;
+            event.preventDefault();
+            submitting = true;
+            if (submitButton) {
+                submitButton.disabled = true;
+                submitButton.textContent = 'Uploading documents…';
+            }
+
+            (async function () {
+                for (var i = 0; i < fields.length; i++) {
+                    if (submitButton) submitButton.textContent = 'Uploading documents (' + (i + 1) + '/' + fields.length + ')…';
+                    await uploadField(fields[i]);
+                }
+                fields.forEach(function (field) {
+                    var input = document.getElementById(field);
+                    if (input) input.removeAttribute('required');
+                });
+                if (submitButton) submitButton.textContent = 'Submitting…';
+                form.submit();
+            })().catch(function (error) {
+                submitting = false;
+                if (submitButton) {
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = 'Submit application <span aria-hidden="true">→</span>';
+                }
+                alert(error.message || 'Upload failed. Please try again.');
+            });
+        });
+    }
 })();
 </script>
 </body>
