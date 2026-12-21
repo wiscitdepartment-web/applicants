@@ -267,7 +267,8 @@ $token = csrf_token();
                                 <td class="applicant-cell"><strong><?= escape_html($submission['applicant_name']) ?></strong><a href="mailto:<?= escape_html($submission['email']) ?>"><?= escape_html($submission['email']) ?></a><?php if (!empty($submission['phone'])): ?><span><?= escape_html($submission['phone']) ?></span><?php endif; ?></td>
                                 <td><strong><?= escape_html($submission['position']) ?></strong><span class="table-subtext"><?= escape_html($submission['educational_attainment']) ?> · <?= escape_html($submission['years_of_experience']) ?> yrs exp.</span></td>
                                 <td>
-                                    <details class="details-cell"><summary>Read details</summary><div class="application-details">
+                                    <button class="details-trigger" type="button" aria-haspopup="dialog" aria-controls="applicationDetailsModal" aria-label="Read details for <?= escape_html($submission['applicant_name']) ?>" data-details-template="applicationDetails-<?= (int) $submission['id'] ?>" data-applicant-name="<?= escape_html($submission['applicant_name']) ?>" data-position="<?= escape_html($submission['position']) ?>">Read details</button>
+                                    <template id="applicationDetails-<?= (int) $submission['id'] ?>"><div class="application-details">
                                         <?php
                                         $detailRows = [
                                             'Current address' => $submission['current_address'],
@@ -293,7 +294,7 @@ $token = csrf_token();
                                                 <a class="doc-link" href="download.php?id=<?= (int) $submission['id'] ?>&amp;kind=<?= $kind ?>" data-kind="<?= $kind ?>" data-label="<?= escape_html($docLabel) ?>"><?= escape_html($docLabel) ?></a><?php
                                             endforeach; ?>
                                         </p>
-                                    </div></details>
+                                    </div></template>
                                 </td>
                                 <td>
                                     <form method="post" action="admin.php" class="status-form">
@@ -351,6 +352,21 @@ $token = csrf_token();
     <footer class="site-footer"><span>Warlen Industrial Sales Corporation</span><span>Private hiring team area</span></footer>
 </main>
 
+<div class="details-modal" id="applicationDetailsModal" hidden>
+    <div class="details-modal-backdrop" data-details-close></div>
+    <section class="details-modal-box" role="dialog" aria-modal="true" aria-labelledby="applicationDetailsTitle" aria-describedby="applicationDetailsSubtitle" tabindex="-1">
+        <header class="details-modal-header">
+            <div>
+                <span class="details-modal-eyebrow">Application review</span>
+                <h2 id="applicationDetailsTitle">Application details</h2>
+                <p id="applicationDetailsSubtitle"></p>
+            </div>
+            <button class="details-modal-close" type="button" data-details-close aria-label="Close application details">×</button>
+        </header>
+        <div class="details-modal-content" id="applicationDetailsContent"></div>
+    </section>
+</div>
+
 <div class="doc-modal" id="docModal" hidden>
     <div class="doc-modal-backdrop" data-close></div>
     <div class="doc-modal-box" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
@@ -381,6 +397,72 @@ $token = csrf_token();
 <?php endif; ?>
 
 <script>
+(function () {
+    var modal = document.getElementById('applicationDetailsModal');
+    var content = document.getElementById('applicationDetailsContent');
+    var subtitle = document.getElementById('applicationDetailsSubtitle');
+    var dialog = modal && modal.querySelector('[role="dialog"]');
+    var closeButton = modal && modal.querySelector('.details-modal-close');
+    var documentModal = document.getElementById('docModal');
+    if (!modal || !content || !subtitle || !dialog || !closeButton) return;
+
+    var returnFocus = null;
+
+    function openModal(button) {
+        var template = document.getElementById(button.dataset.detailsTemplate);
+        if (!template) return;
+
+        returnFocus = button;
+        content.replaceChildren(template.content.cloneNode(true));
+        subtitle.textContent = [button.dataset.applicantName, button.dataset.position].filter(Boolean).join(' · ');
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        closeButton.focus();
+    }
+
+    function closeModal() {
+        modal.hidden = true;
+        content.replaceChildren();
+        document.body.style.overflow = documentModal && !documentModal.hidden ? 'hidden' : '';
+        if (returnFocus) returnFocus.focus();
+    }
+
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest('.details-trigger');
+        if (button) {
+            openModal(button);
+            return;
+        }
+        if (!modal.hidden && event.target.closest('[data-details-close]')) closeModal();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (modal.hidden || (documentModal && !documentModal.hidden)) return;
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal();
+        } else if (event.key === 'Tab') {
+            var focusable = Array.prototype.slice.call(dialog.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+            if (!focusable.length) {
+                event.preventDefault();
+                dialog.focus();
+                return;
+            }
+
+            var first = focusable[0];
+            var last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
+})();
+
 (function () {
     var toggle = document.getElementById('adminSidebarToggle');
     if (!toggle) return;
@@ -488,22 +570,29 @@ $token = csrf_token();
     var frame = document.getElementById('docModalFrame');
     var title = document.getElementById('docModalTitle');
     var download = document.getElementById('docModalDownload');
+    var closeButton = modal && modal.querySelector('button[data-close]');
+    var detailsModal = document.getElementById('applicationDetailsModal');
     if (!modal || !frame) return;
+
+    var returnFocus = null;
 
     function openModal(link) {
         var url = new URL(link.href, window.location.origin);
         url.searchParams.set('inline', '1');
+        returnFocus = link;
         frame.src = url.toString();
         title.textContent = link.dataset.label || 'Document';
         download.href = link.href;
         modal.hidden = false;
         document.body.style.overflow = 'hidden';
+        if (closeButton) closeButton.focus();
     }
 
     function closeModal() {
         modal.hidden = true;
         frame.src = 'about:blank';
-        document.body.style.overflow = '';
+        document.body.style.overflow = detailsModal && !detailsModal.hidden ? 'hidden' : '';
+        if (returnFocus) returnFocus.focus();
     }
 
     document.addEventListener('click', function (event) {

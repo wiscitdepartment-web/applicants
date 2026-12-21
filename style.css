@@ -202,9 +202,9 @@ td strong { color: var(--ink); font-size: 13px; font-weight: 700; }
 .date-cell span, .applicant-cell span, .table-subtext { margin-top: 5px; color: var(--muted); font-size: 12px; }
 .applicant-cell a { margin-top: 5px; color: #3e7658; text-decoration: none; overflow-wrap: anywhere; font-weight: 600; }
 .applicant-cell a:hover { text-decoration: underline; }
-.details-cell summary { width: fit-content; padding: 6px 10px; border: 1px solid #dce9df; border-radius: 8px; color: #3e7658; background: #f5faf6; cursor: pointer; font-weight: 600; white-space: nowrap; }
-.details-cell[open] summary { margin-bottom: 10px; }
-.details-cell .application-details { min-width: 240px; max-width: 380px; padding: 14px; border: 1px solid #e5ece6; border-radius: 12px; color: var(--metal); background: #f8faf8; line-height: 1.6; overflow-wrap: anywhere; }
+.details-trigger { min-height: 34px; padding: 0 11px; border: 1px solid #385544; border-radius: 8px; color: #b8e4c5; background: #19251e; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.details-trigger:hover { border-color: #537b60; color: #e4f5e8; background: #223329; }
+.details-trigger:focus-visible, .details-modal-close:focus-visible { outline: 3px solid rgba(255, 181, 46, .5); outline-offset: 2px; }
 .detail-item { margin: 0 0 12px; }
 .detail-item:last-child { margin-bottom: 0; }
 .detail-label { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
@@ -222,12 +222,48 @@ td strong { color: var(--ink); font-size: 13px; font-weight: 700; }
     .pagination-link { min-width: 32px; min-height: 34px; padding: 0 7px; font-size: 12px; }
 }
 
+/* Application details modal */
+.details-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.details-modal[hidden] { display: none; }
+.details-modal-backdrop { position: absolute; inset: 0; background: rgba(3, 7, 12, .72); backdrop-filter: blur(3px); }
+.details-modal-box { position: relative; display: flex; width: min(760px, 100%); max-height: min(86vh, 820px); flex-direction: column; overflow: hidden; border: 1px solid #303943; border-radius: 18px; color: #e7ebef; background: #171d24; box-shadow: 0 24px 70px rgba(0, 0, 0, .38); }
+.details-modal-header { display: flex; flex: 0 0 auto; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 24px 28px 20px; border-bottom: 1px solid #303943; }
+.details-modal-eyebrow { color: #ffb52e; font-size: 10px; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase; }
+.details-modal-header h2 { margin: 6px 0 4px; color: inherit; font-size: 21px; }
+.details-modal-header p { margin: 0; color: #aab3bd; font-size: 13px; }
+.details-modal-close { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid #3b4652; border-radius: 10px; color: #cbd3dc; background: #202831; font: inherit; font-size: 22px; cursor: pointer; }
+.details-modal-close:hover { color: #fff; background: #29333e; }
+.details-modal-content { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; background: #11171d; }
+.details-modal-content .application-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; padding: 8px 28px 24px; color: #d3dae2; line-height: 1.6; overflow-wrap: anywhere; }
+.details-modal-content .detail-item { min-width: 0; margin: 0; padding: 14px 0; border-bottom: 1px solid #29313a; }
+.details-modal-content .detail-item:last-child { grid-column: 1 / -1; }
+.details-modal-content .detail-label { color: #8d98a4; }
+.details-modal-content .detail-item a { color: #a8dbb5; }
+.details-modal-content .detail-item a:hover { color: #d0f0d7; }
+html[data-admin-theme="light"] .details-modal-box { border-color: #dfe4ea; color: #1e293b; background: #fff; }
+html[data-admin-theme="light"] .details-modal-header { border-bottom-color: #e2e8f0; }
+html[data-admin-theme="light"] .details-modal-header p { color: #64748b; }
+html[data-admin-theme="light"] .details-modal-close { border-color: #d8dee7; color: #475569; background: #f8fafc; }
+html[data-admin-theme="light"] .details-modal-close:hover { color: #1e293b; background: #eef2f6; }
+html[data-admin-theme="light"] .details-modal-content { background: #fff; }
+html[data-admin-theme="light"] .details-modal-content .application-details { color: #475569; }
+html[data-admin-theme="light"] .details-modal-content .detail-item { border-bottom-color: #e2e8f0; }
+html[data-admin-theme="light"] .details-modal-content .detail-label { color: #64748b; }
+html[data-admin-theme="light"] .details-modal-content .detail-item a { color: #315d4c; }
+html[data-admin-theme="light"] .details-modal-content .detail-item a:hover { color: #1f4637; }
+html[data-admin-theme="light"] .admin-page.admin-authenticated .details-trigger { border-color: #dce9df; color: #315d4c; background: #f5faf6; }
+html[data-admin-theme="light"] .admin-page.admin-authenticated .details-trigger:hover { border-color: #b7cdbd; background: #eaf3ec; }
+
 /* Document preview modal */
-.doc-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.doc-modal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .doc-modal[hidden] { display: none; }
 .doc-modal-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); }
 .doc-modal-box { position: relative; display: flex; flex-direction: column; width: min(940px, 100%); height: min(85vh, 900px); border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 30px 80px rgba(0, 0, 0, .3); overflow: hidden; }
 @media (max-width: 768px) {
+    .details-modal { padding: 16px; }
+    .details-modal-box { max-height: 90vh; }
+    .details-modal-header { padding: 20px; }
+    .details-modal-content .application-details { gap: 0 16px; padding: 6px 20px 20px; }
     .doc-modal-box { width: 100%; height: 100vh; border-radius: 0; border: none; }
     .doc-modal { padding: 0; }
     .doc-modal-header { padding: 14px 16px; }
@@ -384,8 +420,6 @@ html[data-admin-theme="light"] .admin-page.admin-authenticated th { color: #4755
 html[data-admin-theme="light"] .admin-page.admin-authenticated td { border-top-color: #e8edf2; }
 html[data-admin-theme="light"] .admin-page.admin-authenticated td strong { color: #1e293b; }
 html[data-admin-theme="light"] .admin-page.admin-authenticated tbody tr:hover { background: #f8fafc; }
-html[data-admin-theme="light"] .admin-page.admin-authenticated .details-cell summary { border-color: #dce9df; color: #315d4c; background: #f5faf6; }
-html[data-admin-theme="light"] .admin-page.admin-authenticated .details-cell .application-details { border-color: #e2e8f0; color: #475569; background: #f8fafc; }
 html[data-admin-theme="light"] .admin-page.admin-authenticated .pagination { border-top-color: #e2e8f0; }
 html[data-admin-theme="light"] .admin-page.admin-authenticated .pagination-link { border-color: #d8dee7; color: #315d4c; background: #fff; }
 html[data-admin-theme="light"] .admin-page.admin-authenticated .pagination-link:hover { border-color: #b7cdbd; background: #f5faf6; }
@@ -438,6 +472,12 @@ html[data-admin-theme="light"] .signout-modal-actions button:not(.signout-modal-
 html[data-admin-theme="light"] .signout-modal-actions button:not(.signout-modal-confirm):hover { background: #eef2f6; }
 
 @media (max-width: 520px) {
+    .details-modal { padding: 10px; }
+    .details-modal-box { max-height: 94vh; border-radius: 14px; }
+    .details-modal-header { gap: 12px; padding: 18px 16px; }
+    .details-modal-header h2 { font-size: 18px; }
+    .details-modal-content .application-details { grid-template-columns: minmax(0, 1fr); padding: 4px 16px 16px; }
+    .details-modal-content .detail-item:last-child { grid-column: auto; }
     .signout-modal-box { padding: 24px; }
     .signout-modal-actions { flex-direction: column-reverse; }
     .signout-modal-actions button { width: 100%; }
