@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':id' => $adminId,
                     ]);
                     $_SESSION['admin_message'] = 'Your password has been changed.';
-                    header('Location: admin.php?section=password');
+                    header('Location: password.php');
                     exit;
                 }
             } catch (PDOException $exception) {
@@ -229,7 +229,7 @@ $token = csrf_token();
                     <span><strong><?= escape_html($_SESSION['admin_username'] ?? 'Admin') ?></strong><small>Hiring team</small></span>
                 </div>
                 <nav class="admin-nav admin-nav-bottom" aria-label="Account options">
-                    <a class="admin-nav-link<?= $section === 'password' ? ' is-active' : '' ?>" href="admin.php?section=password" aria-label="Password" title="Password"<?= $section === 'password' ? ' aria-current="page"' : '' ?>>
+                    <a class="admin-nav-link<?= $section === 'password' ? ' is-active' : '' ?>" href="password.php" aria-label="Password" title="Password"<?= $section === 'password' ? ' aria-current="page"' : '' ?>>
                         <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 8-8 3 3-3 3-2-2-3 3"></path></svg><span>Password</span>
                     </a>
                     <form method="post" action="admin.php" class="sidebar-logout-form">
@@ -333,7 +333,7 @@ $token = csrf_token();
                     <section class="dashboard-card password-card">
                         <div class="table-heading"><div><h2>Change your password</h2><p>Use at least 12 characters and keep it private.</p></div></div>
                         <div class="password-card-body">
-                            <form method="post" action="admin.php?section=password" class="password-form">
+                            <form method="post" action="password.php" class="password-form">
                                 <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
                                 <input type="hidden" name="action" value="change_password">
                                 <div class="field"><label for="current-password">Current password</label><input id="current-password" name="current_password" type="password" autocomplete="current-password" required></div>
