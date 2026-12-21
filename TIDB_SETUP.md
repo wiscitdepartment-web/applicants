@@ -23,10 +23,13 @@ INTAKE_DB_PASS=<your TiDB password>
 INTAKE_DB_SSL=1
 INTAKE_DB_SSL_CA=/etc/ssl/certs/ca-certificates.crt
 INTAKE_DB_SSL_VERIFY=1
+INTAKE_ADMIN_USERNAME=admin
 INTAKE_ADMIN_PASSWORD_HASH=<your admin password hash>
 ```
 
 Keep database usernames and passwords in the hosting provider's environment-variable settings, not in this file or source control. The container includes the system CA bundle at the path above; if your TiDB cluster requires its downloaded CA certificate, include that certificate in the image and set `INTAKE_DB_SSL_CA` to its absolute path.
+
+The admin username and hash seed the first row in the `admins` table only when it is empty; subsequent sign-ins are verified against the database record.
 
 ## 3. Create the Database in TiDB Cloud
 

@@ -6,11 +6,11 @@ start_app_session();
 
 $errors = [];
 $message = '';
-$configured = ADMIN_PASSWORD_HASH !== '';
+$configured = get_database()->query('SELECT 1 FROM admins LIMIT 1')->fetchColumn() !== false;
 
 if (!empty($_SESSION['admin_authenticated'])) {
     if (isset($_SESSION['admin_last_activity']) && time() - (int) $_SESSION['admin_last_activity'] > 1800) {
-        unset($_SESSION['admin_authenticated'], $_SESSION['admin_last_activity']);
+        unset($_SESSION['admin_authenticated'], $_SESSION['admin_id'], $_SESSION['admin_username'], $_SESSION['admin_last_activity']);
         session_regenerate_id(true);
         $message = 'Your session expired. Please sign in again.';
     } else {
@@ -24,17 +24,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_is_valid()) {
         $errors[] = 'Your form session expired. Please refresh the page and try again.';
     } elseif ($action === 'login' && empty($_SESSION['admin_authenticated'])) {
+        $username = isset($_POST['username']) && is_string($_POST['username']) ? trim($_POST['username']) : '';
         $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
         if (!$configured) {
-            $errors[] = 'Admin access is not configured yet. Follow the setup instructions in README.md.';
-        } elseif (password_verify($password, ADMIN_PASSWORD_HASH)) {
-            session_regenerate_id(true);
-            $_SESSION['admin_authenticated'] = true;
-            $_SESSION['admin_last_activity'] = time();
-            header('Location: admin.php');
-            exit;
+            $errors[] = 'Admin access is not set up yet. Follow the setup instructions in README.md.';
         } else {
-            $errors[] = 'The password was not correct.';
+            $statement = get_database()->prepare('SELECT id, password_hash FROM admins WHERE username = :username LIMIT 1');
+            $statement->execute([':username' => $username]);
+            $admin = $statement->fetch();
+            if ($admin && password_verify($password, $admin['password_hash'])) {
+                session_regenerate_id(true);
+                $_SESSION['admin_authenticated'] = true;
+                $_SESSION['admin_id'] = (int) $admin['id'];
+                $_SESSION['admin_username'] = $username;
+                $_SESSION['admin_last_activity'] = time();
+                header('Location: admin.php');
+                exit;
+            }
+            $errors[] = 'The username or password was not correct.';
         }
     } elseif ($action === 'logout' && !empty($_SESSION['admin_authenticated'])) {
         $_SESSION = [];
@@ -126,12 +133,13 @@ $token = csrf_token();
             <p class="login-description">Enter your admin password to review applicant submissions.</p>
 
             <?php if ($message !== ''): ?><div class="notice notice-success" role="status"><?= escape_html($message) ?></div><?php endif; ?>
-            <?php if (!$configured): ?><div class="notice notice-error" role="alert">Admin password is not set. Follow the setup instructions in README.md before signing in.</div><?php endif; ?>
+            <?php if (!$configured): ?><div class="notice notice-error" role="alert">No admin account is set up yet. Configure the initial admin credentials and reload this page.</div><?php endif; ?>
             <?php if ($errors): ?><div class="notice notice-error" role="alert"><?php foreach ($errors as $error): ?><p><?= escape_html($error) ?></p><?php endforeach; ?></div><?php endif; ?>
 
             <form method="post" action="admin.php" class="login-form">
                 <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
                 <input type="hidden" name="action" value="login">
+                <div class="field"><label for="username">Admin username</label><input id="username" name="username" type="text" autocomplete="username" maxlength="80" required></div>
                 <div class="field"><label for="password">Admin password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
                 <button class="button button-primary button-wide" type="submit">Sign in <span aria-hidden="true">→</span></button>
             </form>

@@ -10,5 +10,6 @@ define('DB_SSL', getenv('INTAKE_DB_SSL') ?: '0');
 define('DB_SSL_CA', getenv('INTAKE_DB_SSL_CA') ?: '/etc/ssl/certs/ca-certificates.crt');
 define('DB_SSL_VERIFY', getenv('INTAKE_DB_SSL_VERIFY') ?: '1');
 
-// Set this to a password_hash() value before using the admin dashboard.
+// These values create the first admin record when the database has no admins.
+define('ADMIN_USERNAME', getenv('INTAKE_ADMIN_USERNAME') ?: 'admin');
 define('ADMIN_PASSWORD_HASH', getenv('INTAKE_ADMIN_PASSWORD_HASH') ?: '');

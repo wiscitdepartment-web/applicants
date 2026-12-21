@@ -148,6 +148,30 @@ function ensure_database_schema(PDO $database): void
             KEY idx_intake_chunks_session (session_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS admins (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            username VARCHAR(80) NOT NULL,
+            password_hash VARCHAR(255) NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            UNIQUE KEY uq_admins_username (username)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+
+    $initialAdminHash = defined('ADMIN_PASSWORD_HASH') ? ADMIN_PASSWORD_HASH : '';
+    if ($initialAdminHash !== '') {
+        $initialAdminUsername = defined('ADMIN_USERNAME') ? ADMIN_USERNAME : 'admin';
+        $statement = $database->prepare(
+            'INSERT INTO admins (username, password_hash)
+             SELECT :username, :password_hash
+             WHERE NOT EXISTS (SELECT 1 FROM admins)'
+        );
+        $statement->execute([
+            ':username' => $initialAdminUsername,
+            ':password_hash' => $initialAdminHash,
+        ]);
+    }
 
     $ready = true;
 }

@@ -14,13 +14,13 @@ A no-login application form for prospective employees, plus a password-protected
 2. Start Apache and MySQL from the XAMPP Control Panel.
 3. Open phpMyAdmin at `http://localhost/phpmyadmin`, choose **Import**, and import `database.sql`. Existing databases also gain the extra tables automatically on the next page load.
 4. If you cloned the repository, copy `config.example.php` to `config.php` (PowerShell: `Copy-Item config.example.php config.php`). Configure database access in `config.php`, or set `INTAKE_DB_HOST`, `INTAKE_DB_PORT`, `INTAKE_DB_NAME`, `INTAKE_DB_USER`, and `INTAKE_DB_PASS`. Defaults are for a local XAMPP database (`127.0.0.1`, `applicant_intake`, `root`, empty password).
-5. Create a strong admin password hash from a terminal:
+5. Configure the first admin credentials before opening `admin.php`. Generate a password hash from a terminal:
 
    ```powershell
    C:\xampp\php\php.exe -r "echo password_hash('replace-with-a-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
    ```
 
-   Copy the resulting hash into `ADMIN_PASSWORD_HASH` in your local `config.php`, or provide it through the `INTAKE_ADMIN_PASSWORD_HASH` environment variable.
+   Set `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` in local `config.php`, or set `INTAKE_ADMIN_USERNAME` and `INTAKE_ADMIN_PASSWORD_HASH` in the environment. These values are used only to create the first row in the `admins` database table; after that, login checks the database record.
 6. Visit `http://localhost/warlenEmp/` to open the applicant form. Hiring staff can sign in at `http://localhost/warlenEmp/admin.php`.
 
 ## Deploying on Render
@@ -48,7 +48,8 @@ This app runs on Vercel as a **Container** (FrankenPHP + Caddy). `Dockerfile`, `
    | `INTAKE_DB_SSL` | `1` for most hosted MySQL providers |
    | `INTAKE_DB_SSL_CA` | For the included container, `/etc/ssl/certs/ca-certificates.crt` |
    | `INTAKE_DB_SSL_VERIFY` | `1` to verify the database server certificate |
-   | `INTAKE_ADMIN_PASSWORD_HASH` | Output of `password_hash()` |
+   | `INTAKE_ADMIN_USERNAME` | Username for the first admin record; defaults to `admin` |
+   | `INTAKE_ADMIN_PASSWORD_HASH` | Password hash used only to create the first admin record |
 
 4. Confirm `https://your-deployment.vercel.app/health.php` returns `{"status":"ok","database":"ok"}`.
 5. Open `/` to apply and `/admin.php` to review applications.
@@ -57,7 +58,7 @@ Sessions and applicant documents are stored in MySQL, so they survive container 
 
 ## Admin dashboard
 
-Applications appear newest first. Admins can update an application to `Pending`, `Reviewed`, `Shortlisted`, or `Rejected`. The admin session expires after 30 minutes of inactivity.
+Admin usernames and password hashes are stored in the `admins` table; the plaintext password is never stored. The initial username and hash only seed the table when it has no admin records. Applications appear newest first. Admins can update an application to `Pending`, `Reviewed`, `Shortlisted`, or `Rejected`. The admin session expires after 30 minutes of inactivity.
 
 ## Before production use
 
