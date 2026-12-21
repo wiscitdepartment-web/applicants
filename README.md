@@ -36,16 +36,18 @@ This app runs on Vercel as a **Container** (FrankenPHP + Caddy). `Dockerfile`, `
 
 1. Create a remotely reachable MySQL/MariaDB database. Import `database.sql`, or let the app create tables on first request after the empty database exists.
 2. Import the Git repository in Vercel. If the framework preset is not **Container**, set it under Project Settings → General, or run `vercel project update --framework container --yes`.
-3. Add these environment variables in your Render or Vercel service settings, then redeploy:
+3. Do not upload or commit a `.env` file. The PHP app does not load `.env` files, and Vercel Git deployments do not use one as project settings. Use `.env.example` as a reference and add each variable under **Project Settings → Environment Variables** in Vercel, then redeploy:
 
    | Variable | Notes |
    | --- | --- |
    | `INTAKE_DB_HOST` | Remote MySQL host |
-   | `INTAKE_DB_PORT` | Usually `3306` |
+   | `INTAKE_DB_PORT` | `4000` for TiDB; often `3306` for other MySQL providers |
    | `INTAKE_DB_NAME` | Database name |
    | `INTAKE_DB_USER` | Dedicated app user |
    | `INTAKE_DB_PASS` | User password |
    | `INTAKE_DB_SSL` | `1` for most hosted MySQL providers |
+   | `INTAKE_DB_SSL_CA` | For the included container, `/etc/ssl/certs/ca-certificates.crt` |
+   | `INTAKE_DB_SSL_VERIFY` | `1` to verify the database server certificate |
    | `INTAKE_ADMIN_PASSWORD_HASH` | Output of `password_hash()` |
 
 4. Confirm `https://your-deployment.vercel.app/health.php` returns `{"status":"ok","database":"ok"}`.
