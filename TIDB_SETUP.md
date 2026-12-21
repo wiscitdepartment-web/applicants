@@ -15,16 +15,18 @@ The `isrgrootx1.pem` you have is a general root CA. TiDB Cloud requires its spec
 In your Vercel project settings, add these environment variables:
 
 ```
-INTAKE_DB_HOST=gateway01.ap-northeast-1.prod.aws.tidbcloud.com
+INTAKE_DB_HOST=<your TiDB host>
 INTAKE_DB_PORT=4000
 INTAKE_DB_NAME=applicant_intake
-INTAKE_DB_USER=qTnH9FfA7N7fVMu.root
-INTAKE_DB_PASS=VhcrA4AeFCqO2f3e
+INTAKE_DB_USER=<your TiDB username>
+INTAKE_DB_PASS=<your TiDB password>
 INTAKE_DB_SSL=1
-INTAKE_DB_SSL_CA=tidb-ca.pem
+INTAKE_DB_SSL_CA=/etc/ssl/certs/ca-certificates.crt
 INTAKE_DB_SSL_VERIFY=1
 INTAKE_ADMIN_PASSWORD_HASH=<your admin password hash>
 ```
+
+Keep database usernames and passwords in the hosting provider's environment-variable settings, not in this file or source control. The container includes the system CA bundle at the path above; if your TiDB cluster requires its downloaded CA certificate, include that certificate in the image and set `INTAKE_DB_SSL_CA` to its absolute path.
 
 ## 3. Create the Database in TiDB Cloud
 
@@ -74,11 +76,11 @@ You can run this SQL in the TiDB Cloud SQL Editor.
 To test locally with TiDB Cloud, update `config.php`:
 
 ```php
-define('DB_HOST', 'gateway01.ap-northeast-1.prod.aws.tidbcloud.com');
+define('DB_HOST', '<your TiDB host>');
 define('DB_PORT', '4000');
 define('DB_NAME', 'applicant_intake');
-define('DB_USER', 'qTnH9FfA7N7fVMu.root');
-define('DB_PASS', 'VhcrA4AeFCqO2f3e');
+define('DB_USER', '<your TiDB username>');
+define('DB_PASS', '<your TiDB password>');
 define('DB_SSL', '1');
 define('DB_SSL_CA', __DIR__ . '/tidb-ca.pem');
 define('DB_SSL_VERIFY', '1');
