@@ -7,6 +7,10 @@ start_app_session();
 $errors = [];
 $message = '';
 $configured = get_database()->query('SELECT 1 FROM admins LIMIT 1')->fetchColumn() !== false;
+$section = isset($_GET['section']) && is_string($_GET['section']) ? $_GET['section'] : 'applications';
+if (!in_array($section, ['applications', 'password'], true)) {
+    $section = 'applications';
+}
 
 if (!empty($_SESSION['admin_authenticated'])) {
     if (isset($_SESSION['admin_last_activity']) && time() - (int) $_SESSION['admin_last_activity'] > 1800) {
@@ -70,6 +74,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'The application status could not be updated. Please try again.';
             }
         }
+    } elseif ($action === 'change_password' && !empty($_SESSION['admin_authenticated'])) {
+        $currentPassword = isset($_POST['current_password']) && is_string($_POST['current_password']) ? $_POST['current_password'] : '';
+        $newPassword = isset($_POST['new_password']) && is_string($_POST['new_password']) ? $_POST['new_password'] : '';
+        $confirmPassword = isset($_POST['confirm_password']) && is_string($_POST['confirm_password']) ? $_POST['confirm_password'] : '';
+        $adminId = (int) ($_SESSION['admin_id'] ?? 0);
+
+        if ($currentPassword === '' || $newPassword === '' || $confirmPassword === '') {
+            $errors[] = 'Complete all password fields.';
+        } elseif (strlen($newPassword) < 12) {
+            $errors[] = 'Choose a new password with at least 12 characters.';
+        } elseif ($newPassword !== $confirmPassword) {
+            $errors[] = 'The new password and confirmation do not match.';
+        } else {
+            try {
+                $statement = get_database()->prepare('SELECT password_hash FROM admins WHERE id = :id LIMIT 1');
+                $statement->execute([':id' => $adminId]);
+                $admin = $statement->fetch();
+
+                if (!$admin || !password_verify($currentPassword, $admin['password_hash'])) {
+                    $errors[] = 'The current password is not correct.';
+                } elseif (password_verify($newPassword, $admin['password_hash'])) {
+                    $errors[] = 'Choose a new password different from your current password.';
+                } else {
+                    $statement = get_database()->prepare('UPDATE admins SET password_hash = :password_hash WHERE id = :id');
+                    $statement->execute([
+                        ':password_hash' => password_hash($newPassword, PASSWORD_DEFAULT),
+                        ':id' => $adminId,
+                    ]);
+                    $_SESSION['admin_message'] = 'Your password has been changed.';
+                    header('Location: admin.php?section=password');
+                    exit;
+                }
+            } catch (PDOException $exception) {
+                error_log('Admin password update failed: ' . $exception->getMessage());
+                $errors[] = 'Your password could not be changed. Please try again.';
+            }
+        }
     }
 }
 
@@ -85,7 +126,7 @@ $totalSubmissions = 0;
 $totalPages = 1;
 $submissions = [];
 $loadError = '';
-if (!empty($_SESSION['admin_authenticated'])) {
+if (!empty($_SESSION['admin_authenticated']) && $section === 'applications') {
     try {
         $database = get_database();
         $totalSubmissions = (int) $database->query('SELECT COUNT(*) FROM submissions')->fetchColumn();
@@ -145,19 +186,34 @@ $token = csrf_token();
             </form>
         </section>
     <?php else: ?>
-        <section class="dashboard-heading">
-            <div><p class="eyebrow">Hiring team workspace</p><h1>Applications</h1><p>Review and track every applicant submission.</p></div>
-            <form method="post" action="admin.php" class="logout-form">
-                <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
-                <input type="hidden" name="action" value="logout">
-                <button class="button button-secondary" type="submit">Sign out</button>
-            </form>
-        </section>
+        <section class="admin-workspace">
+            <aside class="admin-sidebar">
+                <p class="sidebar-label">Workspace</p>
+                <nav class="admin-nav" aria-label="Admin sections">
+                    <a class="admin-nav-link<?= $section === 'applications' ? ' is-active' : '' ?>" href="admin.php"<?= $section === 'applications' ? ' aria-current="page"' : '' ?>>
+                        <span class="admin-nav-icon" aria-hidden="true">▤</span><span>Applications</span>
+                    </a>
+                    <a class="admin-nav-link<?= $section === 'password' ? ' is-active' : '' ?>" href="admin.php?section=password"<?= $section === 'password' ? ' aria-current="page"' : '' ?>>
+                        <span class="admin-nav-icon" aria-hidden="true">⌑</span><span>Password</span>
+                    </a>
+                </nav>
+            </aside>
 
-        <?php if ($message !== ''): ?><div class="notice notice-success" role="status"><?= escape_html($message) ?></div><?php endif; ?>
-        <?php if ($errors): ?><div class="notice notice-error" role="alert"><?php foreach ($errors as $error): ?><p><?= escape_html($error) ?></p><?php endforeach; ?></div><?php endif; ?>
-        <?php if ($loadError !== ''): ?><div class="notice notice-error" role="alert"><?= escape_html($loadError) ?></div><?php endif; ?>
+            <div class="admin-content">
+                <section class="dashboard-heading">
+                    <div><p class="eyebrow">Hiring team workspace</p><h1><?= $section === 'password' ? 'Password' : 'Applications' ?></h1><p><?= $section === 'password' ? 'Update your admin sign-in password.' : 'Review and track every applicant submission.' ?></p></div>
+                    <form method="post" action="admin.php" class="logout-form">
+                        <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+                        <input type="hidden" name="action" value="logout">
+                        <button class="button button-secondary" type="submit">Sign out</button>
+                    </form>
+                </section>
 
+                <?php if ($message !== ''): ?><div class="notice notice-success" role="status"><?= escape_html($message) ?></div><?php endif; ?>
+                <?php if ($errors): ?><div class="notice notice-error" role="alert"><?php foreach ($errors as $error): ?><p><?= escape_html($error) ?></p><?php endforeach; ?></div><?php endif; ?>
+                <?php if ($loadError !== ''): ?><div class="notice notice-error" role="alert"><?= escape_html($loadError) ?></div><?php endif; ?>
+
+                <?php if ($section === 'applications'): ?>
         <section class="dashboard-card">
             <div class="table-heading"><div><h2>Applicant submissions</h2><p>Showing <?= $firstResult ?>–<?= $lastResult ?> of <?= $totalSubmissions ?> <?= $totalSubmissions === 1 ? 'application' : 'applications' ?> · newest first</p></div></div>
             <?php if (!$submissions && $loadError === ''): ?>
@@ -234,6 +290,23 @@ $token = csrf_token();
                     </nav>
                 <?php endif; ?>
             <?php endif; ?>
+        </section>
+                <?php else: ?>
+                    <section class="dashboard-card password-card">
+                        <div class="table-heading"><div><h2>Change your password</h2><p>Use at least 12 characters and keep it private.</p></div></div>
+                        <div class="password-card-body">
+                            <form method="post" action="admin.php?section=password" class="password-form">
+                                <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+                                <input type="hidden" name="action" value="change_password">
+                                <div class="field"><label for="current-password">Current password</label><input id="current-password" name="current_password" type="password" autocomplete="current-password" required></div>
+                                <div class="field"><label for="new-password">New password</label><input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="12" required></div>
+                                <div class="field"><label for="confirm-password">Confirm new password</label><input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="12" required></div>
+                                <button class="button button-primary" type="submit">Save new password</button>
+                            </form>
+                        </div>
+                    </section>
+                <?php endif; ?>
+            </div>
         </section>
     <?php endif; ?>
 
