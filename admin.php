@@ -151,20 +151,41 @@ $lastPageLink = min($totalPages, $page + 2);
 $token = csrf_token();
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-admin-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hiring team | Warlen Industrial Sales Corporation</title>
     <link rel="icon" type="image/png" href="logo.png">
+    <script>
+        try {
+            var savedAdminTheme = localStorage.getItem('warlen-admin-theme');
+            if (savedAdminTheme === 'light' || savedAdminTheme === 'dark') {
+                document.documentElement.dataset.adminTheme = savedAdminTheme;
+            }
+            if (localStorage.getItem('warlen-admin-sidebar') === 'collapsed') {
+                document.documentElement.dataset.adminSidebar = 'collapsed';
+            }
+        } catch (error) {}
+    </script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="admin-page<?= !empty($_SESSION['admin_authenticated']) ? ' admin-authenticated' : '' ?>">
 <main class="page-shell">
     <header class="site-header">
         <?php if (!empty($_SESSION['admin_authenticated'])): ?>
-            <div class="admin-topbar-title"><span class="admin-topbar-dot" aria-hidden="true"></span><?= $section === 'password' ? 'Account security' : 'Hiring dashboard' ?></div>
-            <span class="admin-topbar-user"><?= escape_html($_SESSION['admin_username'] ?? 'Admin') ?></span>
+            <div class="admin-topbar-start">
+                <button class="admin-sidebar-toggle" id="adminSidebarToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="adminSidebar">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+                <div class="admin-topbar-title"><span class="admin-topbar-dot" aria-hidden="true"></span><?= $section === 'password' ? 'Account security' : 'Hiring dashboard' ?></div>
+            </div>
+            <div class="admin-topbar-actions">
+                <button class="admin-theme-toggle" id="adminThemeToggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+                    <span class="admin-theme-icon" id="adminThemeIcon" aria-hidden="true">☼</span><span class="admin-theme-label" id="adminThemeLabel">Light mode</span>
+                </button>
+                <span class="admin-topbar-user"><?= escape_html($_SESSION['admin_username'] ?? 'Admin') ?></span>
+            </div>
         <?php else: ?>
             <a class="brand" href="index.php"><img class="brand-logo" src="logo.png" alt="Warlen Industrial Sales Corporation logo" width="34" height="34"><span><strong>Warlen Industrial</strong> <strong>Sales Corporation</strong></span></a>
             <a class="header-note header-link" href="index.php">← Back to application form</a>
@@ -192,13 +213,13 @@ $token = csrf_token();
         </section>
     <?php else: ?>
         <section class="admin-workspace">
-            <aside class="admin-sidebar">
-                <a class="admin-sidebar-brand" href="admin.php">
+            <aside class="admin-sidebar" id="adminSidebar">
+                <a class="admin-sidebar-brand" href="admin.php" aria-label="Warlen hiring portal" title="Warlen hiring portal">
                     <img src="logo.png" alt="" width="34" height="34">
                     <span><strong>WARLEN</strong><small>HIRING PORTAL</small></span>
                 </a>
                 <nav class="admin-nav" aria-label="Admin sections">
-                    <a class="admin-nav-link<?= $section === 'applications' ? ' is-active' : '' ?>" href="admin.php"<?= $section === 'applications' ? ' aria-current="page"' : '' ?>>
+                    <a class="admin-nav-link<?= $section === 'applications' ? ' is-active' : '' ?>" href="admin.php" aria-label="Applications" title="Applications"<?= $section === 'applications' ? ' aria-current="page"' : '' ?>>
                         <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg><span>Applications</span>
                     </a>
                 </nav>
@@ -208,13 +229,13 @@ $token = csrf_token();
                     <span><strong><?= escape_html($_SESSION['admin_username'] ?? 'Admin') ?></strong><small>Hiring team</small></span>
                 </div>
                 <nav class="admin-nav admin-nav-bottom" aria-label="Account options">
-                    <a class="admin-nav-link<?= $section === 'password' ? ' is-active' : '' ?>" href="admin.php?section=password"<?= $section === 'password' ? ' aria-current="page"' : '' ?>>
+                    <a class="admin-nav-link<?= $section === 'password' ? ' is-active' : '' ?>" href="admin.php?section=password" aria-label="Password" title="Password"<?= $section === 'password' ? ' aria-current="page"' : '' ?>>
                         <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 8-8 3 3-3 3-2-2-3 3"></path></svg><span>Password</span>
                     </a>
                     <form method="post" action="admin.php" class="sidebar-logout-form">
                         <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
                         <input type="hidden" name="action" value="logout">
-                        <button class="admin-nav-link admin-nav-button" type="submit">
+                        <button class="admin-nav-link admin-nav-button" type="submit" aria-label="Sign out" title="Sign out">
                             <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg><span>Sign out</span>
                         </button>
                     </form>
@@ -345,6 +366,56 @@ $token = csrf_token();
 </div>
 
 <script>
+(function () {
+    var toggle = document.getElementById('adminSidebarToggle');
+    if (!toggle) return;
+
+    function setCollapsed(collapsed, savePreference) {
+        document.documentElement.dataset.adminSidebar = collapsed ? 'collapsed' : 'expanded';
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+
+        if (savePreference) {
+            try {
+                localStorage.setItem('warlen-admin-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (error) {}
+        }
+    }
+
+    setCollapsed(document.documentElement.dataset.adminSidebar === 'collapsed', false);
+    toggle.addEventListener('click', function () {
+        setCollapsed(document.documentElement.dataset.adminSidebar !== 'collapsed', true);
+    });
+})();
+
+(function () {
+    var toggle = document.getElementById('adminThemeToggle');
+    if (!toggle) return;
+
+    var icon = document.getElementById('adminThemeIcon');
+    var label = document.getElementById('adminThemeLabel');
+
+    function setTheme(theme, savePreference) {
+        var isLight = theme === 'light';
+        document.documentElement.dataset.adminTheme = isLight ? 'light' : 'dark';
+        toggle.setAttribute('aria-pressed', String(isLight));
+        toggle.setAttribute('aria-label', 'Switch to ' + (isLight ? 'dark' : 'light') + ' mode');
+        icon.textContent = isLight ? '☾' : '☼';
+        label.textContent = isLight ? 'Dark mode' : 'Light mode';
+
+        if (savePreference) {
+            try {
+                localStorage.setItem('warlen-admin-theme', isLight ? 'light' : 'dark');
+            } catch (error) {}
+        }
+    }
+
+    setTheme(document.documentElement.dataset.adminTheme, false);
+    toggle.addEventListener('click', function () {
+        setTheme(document.documentElement.dataset.adminTheme === 'light' ? 'dark' : 'light', true);
+    });
+})();
+
 (function () {
     var modal = document.getElementById('docModal');
     var frame = document.getElementById('docModalFrame');
