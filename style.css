@@ -417,3 +417,28 @@ html[data-admin-theme="light"] .admin-sidebar-toggle:hover { border-color: #b7c1
     .admin-topbar-start { gap: 9px; }
     .admin-sidebar-toggle { flex-basis: 36px; width: 36px; height: 36px; }
 }
+
+/* Sign-out confirmation modal */
+.signout-modal { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.signout-modal[hidden] { display: none; }
+.signout-modal-backdrop { position: absolute; inset: 0; background: rgba(3, 7, 12, .72); backdrop-filter: blur(3px); }
+.signout-modal-box { position: relative; width: min(420px, 100%); padding: 28px; border: 1px solid #303943; border-radius: 18px; color: #e7ebef; background: #171d24; box-shadow: 0 24px 70px rgba(0, 0, 0, .38); }
+.signout-modal-icon { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgba(255, 181, 46, .28); border-radius: 13px; color: #ffb52e; background: rgba(255, 181, 46, .1); font-size: 23px; }
+.signout-modal-box h2 { margin: 19px 0 8px; color: inherit; font-size: 21px; }
+.signout-modal-box p { margin: 0; color: #aab3bd; font-size: 14px; line-height: 1.6; }
+.signout-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
+.signout-modal-actions button { min-height: 40px; padding: 0 15px; border: 1px solid #3b4652; border-radius: 9px; color: #d3dae2; background: #202831; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.signout-modal-actions button:hover { background: #29333e; }
+.signout-modal-actions button:focus-visible { outline: 3px solid rgba(255, 181, 46, .5); outline-offset: 2px; }
+.signout-modal-actions .signout-modal-confirm { border-color: #b94141; color: #fff; background: #a83232; }
+.signout-modal-actions .signout-modal-confirm:hover { background: #c13b3b; }
+html[data-admin-theme="light"] .signout-modal-box { border-color: #dfe4ea; color: #1e293b; background: #fff; }
+html[data-admin-theme="light"] .signout-modal-box p { color: #64748b; }
+html[data-admin-theme="light"] .signout-modal-actions button:not(.signout-modal-confirm) { border-color: #d8dee7; color: #475569; background: #f8fafc; }
+html[data-admin-theme="light"] .signout-modal-actions button:not(.signout-modal-confirm):hover { background: #eef2f6; }
+
+@media (max-width: 520px) {
+    .signout-modal-box { padding: 24px; }
+    .signout-modal-actions { flex-direction: column-reverse; }
+    .signout-modal-actions button { width: 100%; }
+}

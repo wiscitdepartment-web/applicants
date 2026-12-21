@@ -365,6 +365,21 @@ $token = csrf_token();
     </div>
 </div>
 
+<?php if (!empty($_SESSION['admin_authenticated'])): ?>
+    <div class="signout-modal" id="signoutModal" hidden>
+        <div class="signout-modal-backdrop" data-logout-cancel></div>
+        <section class="signout-modal-box" role="dialog" aria-modal="true" aria-labelledby="signoutModalTitle" aria-describedby="signoutModalDescription">
+            <span class="signout-modal-icon" aria-hidden="true">↗</span>
+            <h2 id="signoutModalTitle">Sign out?</h2>
+            <p id="signoutModalDescription">Are you sure you want to sign out of the hiring dashboard?</p>
+            <div class="signout-modal-actions">
+                <button class="signout-modal-cancel" type="button" data-logout-cancel>Stay here</button>
+                <button class="signout-modal-confirm" id="confirmSignout" type="button">Yes, sign out</button>
+            </div>
+        </section>
+    </div>
+<?php endif; ?>
+
 <script>
 (function () {
     var toggle = document.getElementById('adminSidebarToggle');
@@ -413,6 +428,58 @@ $token = csrf_token();
     setTheme(document.documentElement.dataset.adminTheme, false);
     toggle.addEventListener('click', function () {
         setTheme(document.documentElement.dataset.adminTheme === 'light' ? 'dark' : 'light', true);
+    });
+})();
+
+(function () {
+    var form = document.querySelector('.sidebar-logout-form');
+    var modal = document.getElementById('signoutModal');
+    var cancelButton = modal && modal.querySelector('[data-logout-cancel].signout-modal-cancel');
+    var confirmButton = document.getElementById('confirmSignout');
+    if (!form || !modal || !cancelButton || !confirmButton) return;
+
+    var returnFocus = null;
+
+    function closeModal() {
+        modal.hidden = true;
+        document.body.style.overflow = '';
+        if (returnFocus) returnFocus.focus();
+    }
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        returnFocus = document.activeElement;
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        cancelButton.focus();
+    });
+
+    cancelButton.addEventListener('click', closeModal);
+    confirmButton.addEventListener('click', function () {
+        form.submit();
+    });
+
+    modal.addEventListener('click', function (event) {
+        if (event.target.classList.contains('signout-modal-backdrop')) closeModal();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (modal.hidden) return;
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal();
+        } else if (event.key === 'Tab') {
+            var first = cancelButton;
+            var last = confirmButton;
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
     });
 })();
 
