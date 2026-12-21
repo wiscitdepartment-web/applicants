@@ -1,0 +1,14 @@
+# Exclude uploads directory (runtime files)
+uploads/
+
+# Exclude local configuration with sensitive data
+.env
+.env.local
+
+# Exclude test files
+test*.png
+test*.pdf
+
+# Exclude temp files
+*.tmp
+*.temp
