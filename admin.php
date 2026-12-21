@@ -159,11 +159,16 @@ $token = csrf_token();
     <link rel="icon" type="image/png" href="logo.png">
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="admin-page">
+<body class="admin-page<?= !empty($_SESSION['admin_authenticated']) ? ' admin-authenticated' : '' ?>">
 <main class="page-shell">
     <header class="site-header">
-        <a class="brand" href="index.php"><img class="brand-logo" src="logo.png" alt="Warlen Industrial Sales Corporation logo" width="34" height="34"><span><strong>Warlen Industrial</strong> <strong>Sales Corporation</strong></span></a>
-        <a class="header-note header-link" href="index.php">← Back to application form</a>
+        <?php if (!empty($_SESSION['admin_authenticated'])): ?>
+            <div class="admin-topbar-title"><span class="admin-topbar-dot" aria-hidden="true"></span><?= $section === 'password' ? 'Account security' : 'Hiring dashboard' ?></div>
+            <span class="admin-topbar-user"><?= escape_html($_SESSION['admin_username'] ?? 'Admin') ?></span>
+        <?php else: ?>
+            <a class="brand" href="index.php"><img class="brand-logo" src="logo.png" alt="Warlen Industrial Sales Corporation logo" width="34" height="34"><span><strong>Warlen Industrial</strong> <strong>Sales Corporation</strong></span></a>
+            <a class="header-note header-link" href="index.php">← Back to application form</a>
+        <?php endif; ?>
     </header>
 
     <?php if (empty($_SESSION['admin_authenticated'])): ?>
@@ -188,25 +193,37 @@ $token = csrf_token();
     <?php else: ?>
         <section class="admin-workspace">
             <aside class="admin-sidebar">
-                <p class="sidebar-label">Workspace</p>
+                <a class="admin-sidebar-brand" href="admin.php">
+                    <img src="logo.png" alt="" width="34" height="34">
+                    <span><strong>WARLEN</strong><small>HIRING PORTAL</small></span>
+                </a>
                 <nav class="admin-nav" aria-label="Admin sections">
                     <a class="admin-nav-link<?= $section === 'applications' ? ' is-active' : '' ?>" href="admin.php"<?= $section === 'applications' ? ' aria-current="page"' : '' ?>>
-                        <span class="admin-nav-icon" aria-hidden="true">▤</span><span>Applications</span>
+                        <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg><span>Applications</span>
                     </a>
+                </nav>
+                <div class="sidebar-spacer" aria-hidden="true"></div>
+                <div class="sidebar-account">
+                    <span class="sidebar-avatar" aria-hidden="true"><?= escape_html(strtoupper(substr((string) ($_SESSION['admin_username'] ?? 'A'), 0, 1))) ?></span>
+                    <span><strong><?= escape_html($_SESSION['admin_username'] ?? 'Admin') ?></strong><small>Hiring team</small></span>
+                </div>
+                <nav class="admin-nav admin-nav-bottom" aria-label="Account options">
                     <a class="admin-nav-link<?= $section === 'password' ? ' is-active' : '' ?>" href="admin.php?section=password"<?= $section === 'password' ? ' aria-current="page"' : '' ?>>
-                        <span class="admin-nav-icon" aria-hidden="true">⌑</span><span>Password</span>
+                        <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 8-8 3 3-3 3-2-2-3 3"></path></svg><span>Password</span>
                     </a>
+                    <form method="post" action="admin.php" class="sidebar-logout-form">
+                        <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
+                        <input type="hidden" name="action" value="logout">
+                        <button class="admin-nav-link admin-nav-button" type="submit">
+                            <svg class="admin-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg><span>Sign out</span>
+                        </button>
+                    </form>
                 </nav>
             </aside>
 
             <div class="admin-content">
                 <section class="dashboard-heading">
                     <div><p class="eyebrow">Hiring team workspace</p><h1><?= $section === 'password' ? 'Password' : 'Applications' ?></h1><p><?= $section === 'password' ? 'Update your admin sign-in password.' : 'Review and track every applicant submission.' ?></p></div>
-                    <form method="post" action="admin.php" class="logout-form">
-                        <input type="hidden" name="csrf_token" value="<?= escape_html($token) ?>">
-                        <input type="hidden" name="action" value="logout">
-                        <button class="button button-secondary" type="submit">Sign out</button>
-                    </form>
                 </section>
 
                 <?php if ($message !== ''): ?><div class="notice notice-success" role="status"><?= escape_html($message) ?></div><?php endif; ?>
