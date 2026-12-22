@@ -92,8 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($values['licenses_certificates'] === '' || strlen($values['licenses_certificates']) > 5000) {
         $errors[] = 'List your professional licenses & certificates held (up to 5,000 characters; write "None" if you have none).';
     }
-    if (strlen($values['prc_tesda_number']) > 60) {
-        $errors[] = 'Your PRC or TESDA license number must be 60 characters or fewer.';
+    if ($values['prc_tesda_number'] === '' || strlen($values['prc_tesda_number']) > 60) {
+        $errors[] = 'Enter your PRC or TESDA license number, or enter N/A if you do not have one (up to 60 characters).';
     }
 
     // Quietly discard automated submissions that fill the hidden honeypot field.
@@ -291,8 +291,8 @@ $token = csrf_token();
                     <textarea id="licenses_certificates" name="licenses_certificates" rows="4" maxlength="5000" placeholder="List your licenses and certificates (write “None” if you have none)" required><?= escape_html($values['licenses_certificates']) ?></textarea>
                 </div>
                 <div class="field">
-                    <label for="prc_tesda_number">PRC or TESDA license number <small>(if applicable)</small></label>
-                    <input id="prc_tesda_number" name="prc_tesda_number" type="text" maxlength="60" placeholder="e.g. PRC-123456 or TESDA-7890" value="<?= escape_html($values['prc_tesda_number']) ?>">
+                    <label for="prc_tesda_number">PRC or TESDA license number <span>*</span></label>
+                    <input id="prc_tesda_number" name="prc_tesda_number" type="text" maxlength="60" placeholder="Enter your number, or N/A if you do not have one" value="<?= escape_html($values['prc_tesda_number']) ?>" required>
                 </div>
                 <div class="field">
                     <label for="photo">Insert your image (2×2 picture) <span>*</span></label>
